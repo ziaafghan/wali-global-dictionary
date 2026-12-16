@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="ps" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wali Global Dictionary</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#172b40}
+header{background:#142b45;color:white;padding:35px 18px;text-align:center}
+header h1{margin:0 0 10px;font-size:29px}
+header p{color:#d6e4f2}
+main{max-width:850px;margin:30px auto;padding:16px}
+.search{display:flex;gap:8px;margin:20px 0}
+input{flex:1;min-width:0;padding:15px;border:1px solid #ccd5df;border-radius:9px;font-size:16px}
+button{background:#16865d;color:white;border:0;border-radius:9px;padding:13px 22px;cursor:pointer}
+.card{background:white;padding:20px;margin:14px 0;border-radius:12px;box-shadow:0 2px 10px #0000000d}
+.card h2{color:#167c58;margin:0 0 10px}
+.meaning{font-size:21px;font-weight:bold}
+.muted{color:#718096;font-size:13px}
+#status{text-align:center;color:#526477;padding:15px}
+footer{text-align:center;padding:25px;color:#718096}
+@media(max-width:500px){.search{flex-direction:column}button{width:100%}}
+</style>
+</head>
+<body>
+<header>
+<h1>Wali Global Dictionary</h1>
+<p>English – Pashto Scientific & Technical Dictionary</p>
+<p>علمي، تخنیکي او مسلکي لغاتونه</p>
+</header>
+
+<main>
+<div class="search">
+<input id="search" type="search"
+placeholder="د انګلیسي یا پښتو لغت ولټوه...">
+<button id="searchBtn">لټون</button>
+</div>
+
+<div id="status">د لغاتو د بارولو په حال کې...</div>
+<div id="results"></div>
+</main>
+
+<footer>Wali Global Dictionary © 2026</footer>
+
+<script>
+const SUPABASE_URL = "YOUR_SUPABASE_URL";
+const SUPABASE_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+let words = [];
+
+async function loadWords(){
+  const status = document.getElementById("status");
+
+  try {
+    const response = await fetch(
+      SUPABASE_URL + "/rest/v1/words?select=*&status=eq.approved&order=english_word.asc",
+      {
+        headers: {
+          "apikey": SUPABASE_KEY,
+          "Authorization": "Bearer " + SUPABASE_KEY
+        }
+      }
+    );
+
+    if(!response.ok) throw new Error("Database connection failed");
+
+    words = await response.json();
+    status.textContent = "ټول لغاتونه: " + words.length;
+    showWords(words);
+  } catch(error) {
+    status.textContent = "د ډیټابېس اتصال ناکام شو. تنظیمات وګورئ.";
+  }
+}
+
+function showWords(list){
+  const results = document.getElementById("results");
+  results.replaceChildren();
+
+  if(list.length === 0){
+    const p = document.createElement("p");
+    p.textContent = "دا لغت پیدا نه شو.";
+    results.appendChild(p);
+    return;
+  }
+
+  list.forEach(word => {
+    const card = document.createElement("article");
+    card.className = "card";
+
+    function add(tag, value, className){
+      if(!value) return;
+      const el = document.createElement(tag);
+      el.textContent = value;
+      if(className) el.className = className;
+      card.appendChild(el);
+    }
+
+    add("h2", word.english_word);
+    add("p", word.pashto_meaning, "meaning");
+    add("p", word.english_definition);
+    add("p", word.pashto_explanation);
+    add("p", "Example: " + (word.example_sentence || ""));
+    add("p", "پښتو مثال: " + (word.pashto_example || ""));
+    add("p", "Category: " + (word.category || ""));
+    add("p", "Synonyms: " + ((word.synonyms || []).join(", ")));
+    results.appendChild(card);
+  });
+}
+
+function searchWords(){
+  const q = document.getElementById("search").value
+    .trim().toLowerCase();
+
+  const filtered = words.filter(w =>
+    (w.english_word || "").toLowerCase().includes(q) ||
+    (w.pashto_meaning || "").includes(q) ||
+    (w.category || "").toLowerCase().includes(q)
+  );
+
+  showWords(filtered);
+}
+
+document.getElementById("searchBtn")
+  .addEventListener("click", searchWords);
+
+document.getElementById("search")
+  .addEventListener("input", searchWords);
+
+loadWords();
+</script>
+</body>
+</html>
